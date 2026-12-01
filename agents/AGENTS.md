@@ -26,3 +26,7 @@
 ## Delegation
 
 - If you're already a subagent and have a clear task, don't delegate your own task to another subagent.
+
+## Skills
+
+- Never stop at reading only `SKILL.md`: when a skill has a `references/` (or `scripts/`, `examples/`) subdirectory, inspect its contents and read the files relevant to your current role or stage before acting.
