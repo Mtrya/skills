@@ -25,7 +25,7 @@ Personal collection of agent skills for kimi-code and Codex. Skills maintained h
 - [grill-me](tools/grill-me/SKILL.md) — Interview the user relentlessly about a plan or design until reaching shared understanding.
 - [mineru](tools/mineru/SKILL.md) — MinerU document parsing API — convert PDF/DOC/PPT/images to Markdown/JSON with OCR, formula recognition, and table extraction.
 - [repo-hygiene](tools/repo-hygiene/SKILL.md) — Audience-first doctrine for repository structure and prose, requiring real consumers and useful information.
-- [report-writing](tools/report-writing/SKILL.md) — Write analytical reports from available evidence, with targeted research, adaptive presentation, source links, and the requested output format.
+- [general-writing](tools/general-writing/SKILL.md) — General-purpose writing skill for analytical and technical reports, essays, commentary, documentation/READMEs, and communication drafts.
 - [task-phasing](tools/task-phasing/SKILL.md) — Decompose a large task into an evidence-backed phased roadmap with dependencies, exit criteria, and follow-up prompts.
 - [visual-design](tools/visual-design/SKILL.md) — Create presentations and visual assets with separate design workflows, shared editable `.pptd` sources, and validated PPTX export.
 - [work-report-writer](tools/work-report-writer/SKILL.md) — Turn work notes and Git history into weekly or monthly reports, with data-oriented, narrative, or OKR-aligned styles.
