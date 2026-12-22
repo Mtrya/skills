@@ -17,8 +17,25 @@ seen() { grep -qxF "$1" "$STATE" 2>/dev/null; }
 remember() { seen "$1" || echo "$1" >> "$STATE"; }
 dirty() { [ -n "$(git status --porcelain)" ]; }
 
-exec 9>"$REPO/.git/skills-sync.lock"
-flock -n 9 || exit 0
+# Serialize cycles. flock(1) ships with Linux; macOS uses the same flock(2)
+# through Python, keeping the descriptor open across exec.
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"$REPO/.git/skills-sync.lock"
+  flock -n 9 || exit 0
+elif [ "${SKILLS_SYNC_LOCK_HELD:-}" != 1 ]; then
+  command -v python3 >/dev/null 2>&1 || die "flock or python3 is required"
+  export SKILLS_SYNC_LOCK_HELD=1
+  exec python3 -c '
+import fcntl, os, sys
+fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR, 0o600)
+try:
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except OSError:
+    sys.exit(0)
+os.set_inheritable(fd, True)
+os.execvp(sys.argv[2], sys.argv[2:])
+' "$REPO/.git/skills-sync.lock" "$BASH" "$REPO/scripts/sync.sh" "$@"
+fi
 
 git check-ref-format "refs/heads/$BRANCH" >/dev/null || die "invalid SYNC_ID: $ID"
 git config user.name >/dev/null && git config user.email >/dev/null ||
@@ -64,10 +81,12 @@ old_remote="$(git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH" || tr
 git fetch -q --prune origin || die "could not fetch origin"
 remote_head="$(git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH" || true)"
 if [ -n "$remote_head" ]; then
-  remote_owner="$(git log -1 --format=%B --fixed-strings \
-    --grep="Skills-Sync-Owner: $ID " "$remote_head" | while IFS= read -r line; do
-      case "$line" in "Skills-Sync-Owner: $ID "*) printf '%s\n' "${line#"Skills-Sync-Owner: $ID "}" ;; esac
-    done)"
+  # Parse outside command substitution: bash 3.2 cannot parse quoted case patterns there.
+  remote_log="$(git log -1 --format=%B --fixed-strings --grep="Skills-Sync-Owner: $ID " "$remote_head")"
+  remote_owner=""
+  while IFS= read -r line; do
+    case "$line" in "Skills-Sync-Owner: $ID "*) remote_owner="${line#"Skills-Sync-Owner: $ID "}" ;; esac
+  done <<< "$remote_log"
   if [ -z "$owner" ] || [ "$remote_owner" != "$owner" ]; then
     die "$BRANCH belongs to another or unrecorded machine; choose a unique SYNC_ID or migrate ownership explicitly"
   fi
@@ -129,7 +148,13 @@ fi
 
 ensure_identity() {
   if [ -z "$owner" ]; then
-    owner="$(cat /proc/sys/kernel/random/uuid)"
+    if [ -r /proc/sys/kernel/random/uuid ]; then
+      owner="$(cat /proc/sys/kernel/random/uuid)"
+    elif command -v uuidgen >/dev/null 2>&1; then
+      owner="$(uuidgen | tr 'A-Z' 'a-z')"
+    else
+      owner="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+    fi
     printf '%s\n' "$owner" > "$IDENTITY"
   fi
 }

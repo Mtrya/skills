@@ -17,7 +17,7 @@ class SyncTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        self.root = Path(self.temp.name).resolve()
         self.origin = self.root / "origin.git"
         self._git("init", "-q", "--bare", "--initial-branch", "main", str(self.origin))
         seed = self.root / "seed"

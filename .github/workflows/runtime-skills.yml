@@ -10,6 +10,7 @@ on:
       - systemd/**
       - update-runtimes.sh
       - link.sh
+      - launchd/**
       - tests/**
       - .github/workflows/runtime-skills.yml
   push:
@@ -23,6 +24,7 @@ on:
       - update-runtimes.sh
       - scripts/runtime_skills.py
       - link.sh
+      - launchd/**
       - tests/**
       - .github/workflows/runtime-skills.yml
   schedule:
