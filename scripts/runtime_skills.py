@@ -81,6 +81,85 @@ def validate_installed(names, destination):
             raise RuntimeError(f"Installed skill name does not match {name}: {path}")
 
 
+SKIP_MIRROR_SCAN = {
+    ".cache", ".cargo", ".deno", ".local", ".npm", ".pnpm-store", ".rustup",
+    ".Trash", ".vscode-server", ".zcompcache", ".zsh_sessions",
+}
+
+
+def _home_dir(variable, default):
+    value = os.environ.get(variable, "").strip()
+    return Path(value) if value and Path(value).is_absolute() else default
+
+
+def _agent_skill_dirs(home):
+    """Directories outside the shared stores where installers mirror skills."""
+    found = []
+    seen = set()
+
+    def add(path):
+        if path.is_symlink() or not path.is_dir():
+            return
+        resolved = path.resolve()
+        if resolved not in seen:
+            seen.add(resolved)
+            found.append(path)
+
+    def scan(base, nested):
+        try:
+            children = list(base.iterdir())
+        except OSError:
+            return
+        for child in children:
+            if nested and (not child.name.startswith(".") or child.name in SKIP_MIRROR_SCAN):
+                continue
+            if child.is_symlink() or not child.is_dir():
+                continue
+            add(child / "skills")
+            if not nested:
+                continue
+            try:
+                grandchildren = list(child.iterdir())
+            except OSError:
+                continue
+            for grandchild in grandchildren:
+                if not grandchild.is_symlink() and grandchild.is_dir():
+                    add(grandchild / "skills")
+
+    scan(home, nested=True)
+    scan(_home_dir("XDG_CONFIG_HOME", home / ".config"), nested=False)
+    for variable, default in (
+        ("CLAUDE_CONFIG_DIR", ".claude"),
+        ("CODEX_HOME", ".codex"),
+        ("VIBE_HOME", ".vibe"),
+        ("HERMES_HOME", ".hermes"),
+        ("AUTOHAND_HOME", ".autohand"),
+    ):
+        add(_home_dir(variable, home / default) / "skills")
+    return found
+
+
+def remove_agent_mirrors(names, home):
+    """Remove symlinks that installers mirror into agent-specific skill directories."""
+    names = set(names)
+    if not names:
+        return
+    stores = {
+        (home / ".agents/skills").resolve(),
+        (_home_dir("CLAUDE_CONFIG_DIR", home / ".claude") / "skills").resolve(),
+    }
+    for root in _agent_skill_dirs(home):
+        if root.resolve() in stores:
+            continue
+        for name in names:
+            link = root / name
+            if not link.is_symlink():
+                continue
+            target = Path(os.path.realpath(link))
+            if target.name == name and target.parent in stores:
+                link.unlink()
+
+
 def reconcile(runtime, selected, home, *, workdir):
     destination = home / ".agents/skills"
     entries = inventory()
@@ -115,6 +194,9 @@ def reconcile(runtime, selected, home, *, workdir):
                 lock = json.loads(lock_path.read_text())
                 lock["skills"].update(kept_entries)
                 lock_path.write_text(json.dumps(lock, indent=2) + "\n")
+    # HyperFrames links other agent directories itself, outside skills CLI records.
+    if runtime == "hyperframes":
+        remove_agent_mirrors(owned, home)
     check(runtime, selected, home)
 
 

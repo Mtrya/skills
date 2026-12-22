@@ -44,7 +44,7 @@ Each machine runs `scripts/sync.sh` every 15 minutes on a systemd user timer (Li
 
 ## External runtimes
 
-Run `./update-runtimes.sh all`, or select `lark`, `hf`, `hyperframes`, `inspire`, or `colab`. The script updates to the latest released runtime, invokes its skill installer, and retains exactly the names in [runtime-skills.json](runtime-skills.json) in `~/.agents/skills`. Upstream skill contents stay unchanged. Unselected skills and agent-specific copies are removed using the upstream `skills` CLI; unrelated skills are preserved.
+Run `./update-runtimes.sh all`, or select `lark`, `hf`, `hyperframes`, `inspire`, or `colab`. The script updates to the latest released runtime, invokes its skill installer, and retains exactly the names in [runtime-skills.json](runtime-skills.json) in `~/.agents/skills`. Upstream skill contents stay unchanged. Unselected skills and agent-specific copies are removed using the upstream `skills` CLI, along with symlinks installers mirror into other agent directories; unrelated skills are preserved.
 
 Requires Python 3.10+, Bash, Git and Node.js 22.20+ with npm/npx. HF, Inspire and Colab also require [uv](https://docs.astral.sh/uv/getting-started/installation/); the Colab CLI needs Python 3.12+, which uv supplies automatically when needed. Put the npm global bin directory and `uv tool dir --bin` on your `PATH`.
 
